@@ -1,0 +1,59 @@
+# terraform-aws-ses-form-backend
+
+Terraform module for a website form that emails its submissions through Amazon SES. It builds a Lambda function behind a public function URL, verifies the sending domain in SES, adds a DynamoDB table for rate-limit counters, and can add CloudWatch alarms that email you when a send fails.
+
+Maintained by [Get IT Right Tech](https://getitright.tech).
+
+## Usage
+
+```hcl
+module "form" {
+  source = "git::https://github.com/Get-IT-Right-Tech/terraform-aws-ses-form-backend.git?ref=v1.0.0"
+
+  name           = "example-contact"
+  source_dir     = "${path.module}/../../backend/contact"
+  sending_domain = "example.com"
+  from_address   = "forms@example.com"
+
+  allowed_origins = ["https://example.com", "https://staging.example.com"]
+  staging_origins = ["https://staging.example.com"]
+  staging_to      = "tests@example.com"
+
+  alarm_email = "alerts@example.com"
+}
+```
+
+Then:
+
+1. Publish the three `dkim_records` (CNAMEs) in the domain's DNS. SES verifies the domain within minutes.
+2. Point the site's form at `function_url`. If the site sends a Content-Security-Policy, add the URL's origin to `connect-src`.
+3. Click the confirmation link AWS emails to `alarm_email`. Alarms are only delivered after that.
+
+The account needs SES production access to email anyone other than verified addresses.
+
+## What it creates
+
+| Resource | Notes |
+|---|---|
+| SES domain identity | Easy DKIM, 2048-bit. SES uses its own MAIL FROM, so existing MX and SPF records are untouched. |
+| Lambda function | Code zipped from `source_dir`. arm64, Node.js 22 by default, logs kept `log_retention_days`. |
+| Function URL | Public (`NONE` auth), CORS for `allowed_origins`, POST only. Both resource-policy statements that function URLs now need. |
+| IAM role | Can write its logs, update the rate table, and send only as `from_address`. Takes an optional permissions boundary. |
+| DynamoDB table | `<name>-rate`, on demand, with TTL on `expires` so counters delete themselves. |
+| Alarms (with `alarm_email`) | SNS topic and email subscription; one alarm on `send_failed` log lines, one on Lambda errors. |
+
+## What the handler must do
+
+The module is the infrastructure; the code is yours. The function's environment has:
+
+| Variable | Use |
+|---|---|
+| `ALLOWED_ORIGINS` | Reject posts whose `Origin` header isn't in this comma-separated list. CORS alone doesn't stop non-browser clients. |
+| `STAGING_ORIGINS`, `STAGING_TO` | Submissions from these origins are tests: mark them and send them to `STAGING_TO`. |
+| `RATE_TABLE`, `RATE_SALT` | Count submissions per IP, contact detail and day with conditional `UpdateItem`s; hash identifiers with HMAC-SHA256 and `RATE_SALT`; set `expires`. |
+
+Log a line containing `send_failed` when SES fails, so the alarm fires. Don't return CORS headers yourself: the function URL adds them, and duplicates break browsers.
+
+## Costs
+
+Next to nothing at small-business volumes. Lambda and DynamoDB stay within the free allowances, SES charges per thousand emails, and each CloudWatch alarm is about $0.10 a month.

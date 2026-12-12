@@ -1,0 +1,96 @@
+variable "name" {
+  description = "Name for the function and everything around it: the IAM role, log group /aws/lambda/<name>, rate table <name>-rate and alarm topic <name>-alarms."
+  type        = string
+}
+
+variable "description" {
+  description = "Lambda function description."
+  type        = string
+  default     = "Website form - emails submissions through SES"
+}
+
+variable "source_dir" {
+  description = "Folder with the function code (zipped as is). The handler reads ALLOWED_ORIGINS, STAGING_ORIGINS, STAGING_TO, RATE_TABLE and RATE_SALT from its environment."
+  type        = string
+}
+
+variable "handler" {
+  description = "Lambda handler."
+  type        = string
+  default     = "index.handler"
+}
+
+variable "runtime" {
+  description = "Lambda runtime. The Node.js runtimes include the AWS SDK v3 clients for SES and DynamoDB."
+  type        = string
+  default     = "nodejs22.x"
+}
+
+variable "memory_size" {
+  description = "Lambda memory in MB."
+  type        = number
+  default     = 256
+}
+
+variable "timeout" {
+  description = "Lambda timeout in seconds."
+  type        = number
+  default     = 10
+}
+
+variable "sending_domain" {
+  description = "Domain to verify in SES with Easy DKIM. Publish the dkim_records output in its DNS."
+  type        = string
+}
+
+variable "from_address" {
+  description = "The only From address the function may send as (an address at sending_domain)."
+  type        = string
+}
+
+variable "allowed_origins" {
+  description = "Site origins allowed to post to the function URL (CORS), e.g. [\"https://example.com\"]. Include the staging origins."
+  type        = list(string)
+}
+
+variable "staging_origins" {
+  description = "Origins (also in allowed_origins) whose submissions are tests: the handler marks them and sends them to staging_to."
+  type        = list(string)
+  default     = []
+}
+
+variable "staging_to" {
+  description = "Inbox for test submissions from staging_origins, instead of the business's own."
+  type        = string
+  default     = ""
+}
+
+variable "environment" {
+  description = "Extra environment variables for the function."
+  type        = map(string)
+  default     = {}
+}
+
+variable "permissions_boundary_arn" {
+  description = "Permissions boundary for the function's IAM role, if the account requires one."
+  type        = string
+  default     = null
+}
+
+variable "log_retention_days" {
+  description = "Days to keep the function's logs."
+  type        = number
+  default     = 30
+}
+
+variable "alarm_email" {
+  description = "Email for alarms when a send fails or the function errors. Empty creates no alarms. AWS emails a confirmation link first; alarms reach the address only after it is clicked."
+  type        = string
+  default     = ""
+}
+
+variable "failure_log_pattern" {
+  description = "CloudWatch Logs filter pattern for a failed send. The default matches log lines containing send_failed."
+  type        = string
+  default     = "\"send_failed\""
+}
