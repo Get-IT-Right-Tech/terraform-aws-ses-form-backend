@@ -103,6 +103,13 @@ resource "aws_iam_role_policy" "this" {
   policy = data.aws_iam_policy_document.this.json
 }
 
+resource "aws_iam_role_policy" "extra" {
+  count  = var.extra_policy_json == null ? 0 : 1
+  name   = "${var.name}-extra"
+  role   = aws_iam_role.this.id
+  policy = var.extra_policy_json
+}
+
 data "archive_file" "code" {
   type        = "zip"
   source_dir  = local.from_files ? null : var.source_dir
@@ -145,7 +152,7 @@ resource "aws_lambda_function" "this" {
     log_group  = aws_cloudwatch_log_group.this.name
   }
 
-  depends_on = [aws_iam_role_policy.this]
+  depends_on = [aws_iam_role_policy.this, aws_iam_role_policy.extra]
 }
 
 resource "aws_lambda_function_url" "this" {
@@ -154,7 +161,7 @@ resource "aws_lambda_function_url" "this" {
 
   cors {
     allow_origins = var.allowed_origins
-    allow_methods = ["POST"]
+    allow_methods = var.cors_allow_methods
     allow_headers = ["content-type"]
     max_age       = 3600
   }

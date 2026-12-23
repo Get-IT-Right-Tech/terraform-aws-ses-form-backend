@@ -83,6 +83,23 @@ variable "environment" {
   default     = {}
 }
 
+variable "extra_policy_json" {
+  description = "Optional IAM policy document (JSON) for further permissions the function needs, such as a table of its own. Attached to the function's role as a second inline policy."
+  type        = string
+  default     = null
+}
+
+variable "cors_allow_methods" {
+  description = "HTTP methods browsers may use on the function URL from allowed_origins."
+  type        = list(string)
+  default     = ["POST"]
+
+  validation {
+    condition     = length(var.cors_allow_methods) > 0 && alltrue([for m in var.cors_allow_methods : contains(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"], m)])
+    error_message = "cors_allow_methods: one or more of GET, POST, PUT, PATCH, DELETE, HEAD."
+  }
+}
+
 variable "permissions_boundary_arn" {
   description = "Permissions boundary for the function's IAM role, if the account requires one."
   type        = string
