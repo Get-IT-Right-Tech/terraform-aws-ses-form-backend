@@ -8,7 +8,7 @@ Maintained by [Get IT Right Tech](https://getitright.tech).
 
 ```hcl
 module "form" {
-  source = "git::https://github.com/Get-IT-Right-Tech/terraform-aws-ses-form-backend.git?ref=v1.1.0"
+  source = "git::https://github.com/Get-IT-Right-Tech/terraform-aws-ses-form-backend.git?ref=v1.2.0"
 
   name           = "example-contact"
   source_dir     = "${path.module}/../../backend/contact"
@@ -44,14 +44,23 @@ Instead of `source_dir`, pass `source_files`: a map of file name inside the zip 
 
 Give one or the other, not both. Text files only.
 
+### More permissions or methods
+
+If the handler needs more than the module grants, such as a table of its own, pass `extra_policy_json` (an IAM policy document): its statements are merged into the function's policy. Give each statement a `Sid` other than `Logs`, `RateCounters` and `SendEmail`. It may name resources created in the same apply. If browsers need methods other than POST, such as a GET that reads data for the page, set `cors_allow_methods`:
+
+```hcl
+  extra_policy_json  = data.aws_iam_policy_document.extra.json
+  cors_allow_methods = ["GET", "POST"]
+```
+
 ## What it creates
 
 | Resource | Notes |
 |---|---|
 | SES domain identity | Easy DKIM, 2048-bit. SES uses its own MAIL FROM, so existing MX and SPF records are untouched. |
 | Lambda function | Code zipped from `source_dir`, or built from `source_files`. arm64, Node.js 22 by default, logs kept `log_retention_days`. |
-| Function URL | Public (`NONE` auth), CORS for `allowed_origins`, POST only. Both resource-policy statements that function URLs now need. |
-| IAM role | Can write its logs, update the rate table, and send only as `from_address`. Takes an optional permissions boundary. |
+| Function URL | Public (`NONE` auth), CORS for `allowed_origins`, POST only unless `cors_allow_methods` says otherwise. Both resource-policy statements that function URLs now need. |
+| IAM role | Can write its logs, update the rate table, and send only as `from_address`, plus `extra_policy_json` if given. Takes an optional permissions boundary. |
 | DynamoDB table | `<name>-rate`, on demand, with TTL on `expires` so counters delete themselves. |
 | Alarms (with `alarm_email`) | SNS topic and email subscription; one alarm on `send_failed` log lines, one on Lambda errors. |
 
