@@ -8,7 +8,7 @@ Maintained by [Get IT Right Tech](https://getitright.tech).
 
 ```hcl
 module "form" {
-  source = "git::https://github.com/Get-IT-Right-Tech/terraform-aws-ses-form-backend.git?ref=v1.0.0"
+  source = "git::https://github.com/Get-IT-Right-Tech/terraform-aws-ses-form-backend.git?ref=v1.1.0"
 
   name           = "example-contact"
   source_dir     = "${path.module}/../../backend/contact"
@@ -31,12 +31,25 @@ Then:
 
 The account needs SES production access to email anyone other than verified addresses.
 
+### Code from more than one place
+
+Instead of `source_dir`, pass `source_files`: a map of file name inside the zip to its text. Use it when the handler is assembled from more than one folder, for example shared code plus a site's own rules:
+
+```hcl
+  source_files = merge(
+    { for f in fileset("${path.module}/shared", "*.mjs") : f => file("${path.module}/shared/${f}") },
+    { "form.mjs" = file("${path.module}/form.mjs") },
+  )
+```
+
+Give one or the other, not both. Text files only.
+
 ## What it creates
 
 | Resource | Notes |
 |---|---|
 | SES domain identity | Easy DKIM, 2048-bit. SES uses its own MAIL FROM, so existing MX and SPF records are untouched. |
-| Lambda function | Code zipped from `source_dir`. arm64, Node.js 22 by default, logs kept `log_retention_days`. |
+| Lambda function | Code zipped from `source_dir`, or built from `source_files`. arm64, Node.js 22 by default, logs kept `log_retention_days`. |
 | Function URL | Public (`NONE` auth), CORS for `allowed_origins`, POST only. Both resource-policy statements that function URLs now need. |
 | IAM role | Can write its logs, update the rate table, and send only as `from_address`. Takes an optional permissions boundary. |
 | DynamoDB table | `<name>-rate`, on demand, with TTL on `expires` so counters delete themselves. |
