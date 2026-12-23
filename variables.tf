@@ -84,7 +84,7 @@ variable "environment" {
 }
 
 variable "extra_policy_json" {
-  description = "Optional IAM policy document (JSON) for further permissions the function needs, such as a table of its own. Attached to the function's role as a second inline policy."
+  description = "Optional IAM policy document (JSON) for further permissions the function needs, such as a table of its own. Its statements are merged into the function's policy; give each a Sid other than Logs, RateCounters and SendEmail."
   type        = string
   default     = null
 }

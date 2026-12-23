@@ -46,7 +46,7 @@ Give one or the other, not both. Text files only.
 
 ### More permissions or methods
 
-If the handler needs more than the module grants, such as a table of its own, pass `extra_policy_json` (an IAM policy document): it is attached to the function's role as a second inline policy. If browsers need methods other than POST, such as a GET that reads data for the page, set `cors_allow_methods`:
+If the handler needs more than the module grants, such as a table of its own, pass `extra_policy_json` (an IAM policy document): its statements are merged into the function's policy. Give each statement a `Sid` other than `Logs`, `RateCounters` and `SendEmail`. It may name resources created in the same apply. If browsers need methods other than POST, such as a GET that reads data for the page, set `cors_allow_methods`:
 
 ```hcl
   extra_policy_json  = data.aws_iam_policy_document.extra.json

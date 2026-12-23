@@ -72,6 +72,11 @@ resource "aws_iam_role" "this" {
 }
 
 data "aws_iam_policy_document" "this" {
+  # The caller's extra statements, merged in. Not a count on a second policy:
+  # extra_policy_json often names resources created in the same apply, so
+  # whether it is null isn't known at plan time.
+  source_policy_documents = compact([var.extra_policy_json])
+
   statement {
     sid       = "Logs"
     actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
@@ -101,13 +106,6 @@ resource "aws_iam_role_policy" "this" {
   name   = var.name
   role   = aws_iam_role.this.id
   policy = data.aws_iam_policy_document.this.json
-}
-
-resource "aws_iam_role_policy" "extra" {
-  count  = var.extra_policy_json == null ? 0 : 1
-  name   = "${var.name}-extra"
-  role   = aws_iam_role.this.id
-  policy = var.extra_policy_json
 }
 
 data "archive_file" "code" {
@@ -152,7 +150,7 @@ resource "aws_lambda_function" "this" {
     log_group  = aws_cloudwatch_log_group.this.name
   }
 
-  depends_on = [aws_iam_role_policy.this, aws_iam_role_policy.extra]
+  depends_on = [aws_iam_role_policy.this]
 }
 
 resource "aws_lambda_function_url" "this" {
