@@ -10,8 +10,20 @@ variable "description" {
 }
 
 variable "source_dir" {
-  description = "Folder with the function code (zipped as is). The handler reads ALLOWED_ORIGINS, STAGING_ORIGINS, STAGING_TO, RATE_TABLE and RATE_SALT from its environment."
+  description = "Folder with the function code (zipped as is). The handler reads ALLOWED_ORIGINS, STAGING_ORIGINS, STAGING_TO, RATE_TABLE and RATE_SALT from its environment. Give this or source_files, not both."
   type        = string
+  default     = null
+}
+
+variable "source_files" {
+  description = "The function code as a map of file name (path inside the zip) to text content, e.g. to combine files from more than one folder. Give this or source_dir, not both."
+  type        = map(string)
+  default     = {}
+
+  validation {
+    condition     = (var.source_dir == null) != (length(var.source_files) == 0)
+    error_message = "Give exactly one of source_dir or source_files."
+  }
 }
 
 variable "handler" {

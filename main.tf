@@ -1,12 +1,14 @@
 # A website form backend: a Lambda function behind a public function URL that
 # emails submissions through Amazon SES, a DynamoDB table for rate-limit
 # counters, and optional CloudWatch alarms. The function code comes from the
-# caller (source_dir); this module is the infrastructure around it.
+# caller (source_dir or source_files); this module is the infrastructure
+# around it.
 
 data "aws_caller_identity" "current" {}
 
 locals {
-  alarms = var.alarm_email != ""
+  alarms     = var.alarm_email != ""
+  from_files = length(var.source_files) > 0
 }
 
 # ---------------------------------------------------------------- SES
@@ -103,9 +105,17 @@ resource "aws_iam_role_policy" "this" {
 
 data "archive_file" "code" {
   type        = "zip"
-  source_dir  = var.source_dir
+  source_dir  = local.from_files ? null : var.source_dir
   output_path = "${path.root}/.build/${var.name}.zip"
-  excludes    = ["package.json"]
+  excludes    = local.from_files ? null : ["package.json"]
+
+  dynamic "source" {
+    for_each = var.source_files
+    content {
+      filename = source.key
+      content  = source.value
+    }
+  }
 }
 
 resource "aws_lambda_function" "this" {
