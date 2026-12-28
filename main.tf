@@ -72,6 +72,11 @@ resource "aws_iam_role" "this" {
 }
 
 data "aws_iam_policy_document" "this" {
+  # The caller's extra statements, merged in. Not a count on a second policy:
+  # extra_policy_json often names resources created in the same apply, so
+  # whether it is null isn't known at plan time.
+  source_policy_documents = compact([var.extra_policy_json])
+
   statement {
     sid       = "Logs"
     actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
@@ -154,7 +159,7 @@ resource "aws_lambda_function_url" "this" {
 
   cors {
     allow_origins = var.allowed_origins
-    allow_methods = ["POST"]
+    allow_methods = var.cors_allow_methods
     allow_headers = ["content-type"]
     max_age       = 3600
   }
