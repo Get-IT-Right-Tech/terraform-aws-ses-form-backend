@@ -1,4 +1,4 @@
-# A website form backend: a Lambda function behind a public function URL that
+# A website form backend: a Lambda function behind a function URL that
 # emails submissions through Amazon SES, a DynamoDB table for rate-limit
 # counters, and optional CloudWatch alarms. The function code comes from the
 # caller (source_dir or source_files); this module is the infrastructure
@@ -9,6 +9,8 @@ data "aws_caller_identity" "current" {}
 locals {
   alarms     = var.alarm_email != ""
   from_files = length(var.source_files) > 0
+
+  public_permissions = var.public_url || var.keep_public_permissions
 }
 
 # ---------------------------------------------------------------- SES
@@ -155,7 +157,7 @@ resource "aws_lambda_function" "this" {
 
 resource "aws_lambda_function_url" "this" {
   function_name      = aws_lambda_function.this.function_name
-  authorization_type = "NONE"
+  authorization_type = var.public_url ? "NONE" : "AWS_IAM"
 
   cors {
     allow_origins = var.allowed_origins
@@ -168,6 +170,8 @@ resource "aws_lambda_function_url" "this" {
 # Anyone may call the URL (the browser posts to it). Function URLs created
 # since October 2025 need both of these: the URL call, and the invoke behind it.
 resource "aws_lambda_permission" "url" {
+  count = local.public_permissions ? 1 : 0
+
   statement_id           = "PublicFunctionUrl"
   action                 = "lambda:InvokeFunctionUrl"
   function_name          = aws_lambda_function.this.function_name
@@ -176,10 +180,36 @@ resource "aws_lambda_permission" "url" {
 }
 
 resource "aws_lambda_permission" "url_invoke" {
+  count = local.public_permissions ? 1 : 0
+
   statement_id             = "PublicFunctionUrlInvoke"
   action                   = "lambda:InvokeFunction"
   function_name            = aws_lambda_function.this.function_name
   principal                = "*"
+  invoked_via_function_url = true
+}
+
+# These CloudFront distributions may call the URL, in any account. They sign
+# each request (Origin Access Control), so it works with public_url off.
+resource "aws_lambda_permission" "cloudfront" {
+  for_each = var.cloudfront_distribution_arns
+
+  statement_id           = "CloudFrontUrl-${each.key}"
+  action                 = "lambda:InvokeFunctionUrl"
+  function_name          = aws_lambda_function.this.function_name
+  principal              = "cloudfront.amazonaws.com"
+  source_arn             = each.value
+  function_url_auth_type = "AWS_IAM"
+}
+
+resource "aws_lambda_permission" "cloudfront_invoke" {
+  for_each = var.cloudfront_distribution_arns
+
+  statement_id             = "CloudFrontInvoke-${each.key}"
+  action                   = "lambda:InvokeFunction"
+  function_name            = aws_lambda_function.this.function_name
+  principal                = "cloudfront.amazonaws.com"
+  source_arn               = each.value
   invoked_via_function_url = true
 }
 

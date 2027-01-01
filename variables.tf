@@ -100,6 +100,29 @@ variable "cors_allow_methods" {
   }
 }
 
+variable "cloudfront_distribution_arns" {
+  description = "CloudFront distributions, in any account, that serve the function under their own address with Origin Access Control: a short name for each -> its ARN, e.g. { live = \"arn:aws:cloudfront::123456789012:distribution/E123\" }."
+  type        = map(string)
+  default     = {}
+
+  validation {
+    condition     = alltrue([for k in keys(var.cloudfront_distribution_arns) : can(regex("^[a-z0-9-]{1,32}$", k))])
+    error_message = "Name each distribution with lowercase letters, numbers and hyphens."
+  }
+}
+
+variable "public_url" {
+  description = "Let anyone call the function URL. Turn off once every site reaches the function through cloudfront_distribution_arns. On a site in use, close it in two applies (see keep_public_permissions)."
+  type        = bool
+  default     = true
+}
+
+variable "keep_public_permissions" {
+  description = "Only for closing a URL that is in use. Apply public_url = false with this on, wait 5 minutes, then turn this off and apply again. In one apply, signed requests fail for about a minute."
+  type        = bool
+  default     = false
+}
+
 variable "permissions_boundary_arn" {
   description = "Permissions boundary for the function's IAM role, if the account requires one."
   type        = string

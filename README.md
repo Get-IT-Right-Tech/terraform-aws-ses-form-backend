@@ -1,6 +1,6 @@
 # terraform-aws-ses-form-backend
 
-Terraform module for a website form that emails its submissions through Amazon SES. It builds a Lambda function behind a public function URL, verifies the sending domain in SES, adds a DynamoDB table for rate-limit counters, and can add CloudWatch alarms that email you when a send fails.
+Terraform module for a website form that emails its submissions through Amazon SES. It builds a Lambda function behind a function URL, verifies the sending domain in SES, adds a DynamoDB table for rate-limit counters, and can add CloudWatch alarms that email you when a send fails.
 
 Maintained by [Get IT Right Tech](https://getitright.tech).
 
@@ -8,7 +8,7 @@ Maintained by [Get IT Right Tech](https://getitright.tech).
 
 ```hcl
 module "form" {
-  source = "git::https://github.com/Get-IT-Right-Tech/terraform-aws-ses-form-backend.git?ref=v1.2.0"
+  source = "git::https://github.com/Get-IT-Right-Tech/terraform-aws-ses-form-backend.git?ref=v1.3.0"
 
   name           = "example-contact"
   source_dir     = "${path.module}/../../backend/contact"
@@ -53,13 +53,24 @@ If the handler needs more than the module grants, such as a table of its own, pa
   cors_allow_methods = ["GET", "POST"]
 ```
 
+### Behind the site's own CloudFront distribution
+
+To put the function behind a site's web ACL, serve it from the site's distribution (`api_path` in [terraform-aws-static-site](https://github.com/Get-IT-Right-Tech/terraform-aws-static-site)) and refuse everyone else:
+
+```hcl
+  cloudfront_distribution_arns = { live = "arn:aws:cloudfront::123456789012:distribution/E123" }
+  public_url                   = false
+```
+
+The distribution can be in another account. On a form that is already in use, name the distribution and move the site first, then close the public URL in two applies: `public_url = false` with `keep_public_permissions = true`, wait 5 minutes, then remove `keep_public_permissions`. In one apply, signed requests fail for about a minute.
+
 ## What it creates
 
 | Resource | Notes |
 |---|---|
 | SES domain identity | Easy DKIM, 2048-bit. SES uses its own MAIL FROM, so existing MX and SPF records are untouched. |
 | Lambda function | Code zipped from `source_dir`, or built from `source_files`. arm64, Node.js 22 by default, logs kept `log_retention_days`. |
-| Function URL | Public (`NONE` auth), CORS for `allowed_origins`, POST only unless `cors_allow_methods` says otherwise. Both resource-policy statements that function URLs now need. |
+| Function URL | Public (`NONE` auth) unless `public_url = false`, CORS for `allowed_origins`, POST only unless `cors_allow_methods` says otherwise. Both resource-policy statements that function URLs now need. |
 | IAM role | Can write its logs, update the rate table, and send only as `from_address`, plus `extra_policy_json` if given. Takes an optional permissions boundary. |
 | DynamoDB table | `<name>-rate`, on demand, with TTL on `expires` so counters delete themselves. |
 | Alarms (with `alarm_email`) | SNS topic and email subscription; one alarm on `send_failed` log lines, one on Lambda errors. |
